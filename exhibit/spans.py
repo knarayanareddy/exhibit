@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import base64
 import binascii
 import io
@@ -9,7 +11,7 @@ import os
 import threading
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, BinaryIO, TextIO
@@ -844,7 +846,7 @@ def _result_from_spans(
             spans=tuple(group),
             source_name=source_name,
             source_sha256=source_sha256,
-            source_format=source_format,
+            trace_format=source_format,
         )
         for trace_id, group in grouped.items()
     )

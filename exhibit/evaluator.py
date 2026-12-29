@@ -19,7 +19,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .models import Trace, canonical_json_bytes, sha256_hex
+from .models import Trace, canonical_json_bytes, compute_trace_sha256, sha256_hex
 from .spans import ingest_jsonl, span_from_mapping
 from .standards import CONSTITUTIONAL_RULE
 
@@ -1397,6 +1397,7 @@ def _analyse_views(
     views: Sequence[_SpanView],
     trace_id: str,
     *,
+    trace_sha256: str | None = None,
     source_sha256: str | None = None,
     llm_verdict: LLMJudgeVerdict | None = None,
     llm_status: Literal["not-requested", "completed", "fallback"] = "not-requested",
@@ -1625,7 +1626,8 @@ def _analyse_views(
         confidence = llm_verdict.confidence
 
     digests = _span_digests(views, trace_id)
-    trace_sha256 = sha256_hex(tuple(digest.sha256 for digest in digests))
+    if trace_sha256 is None:
+        trace_sha256 = sha256_hex(tuple(digest.sha256 for digest in digests))
     limitations = (
         "Automated evaluation is engineering evidence and is not a legal conclusion, "
         "conformity assessment, deployment authorization, or substitute for counsel.",
@@ -1901,6 +1903,7 @@ class HeuristicTraceEvaluator:
         return _analyse_views(
             views,
             trace_id,
+            trace_sha256=compute_trace_sha256(resolved.value),
             source_sha256=resolved.source_sha256,
         )
 
@@ -1923,6 +1926,7 @@ class HeuristicTraceEvaluator:
         return _analyse_views(
             views,
             resolved_trace_id,
+            trace_sha256=compute_trace_sha256(trace),
             source_sha256=ingestion.source_sha256,
         )
 
@@ -1972,6 +1976,7 @@ class TraceEvaluator:
             return _analyse_views(
                 views,
                 trace_id,
+                trace_sha256=compute_trace_sha256(resolved.value),
                 source_sha256=resolved.source_sha256,
             )
 
@@ -1984,6 +1989,7 @@ class TraceEvaluator:
             return _analyse_views(
                 views,
                 trace_id,
+                trace_sha256=compute_trace_sha256(resolved.value),
                 source_sha256=resolved.source_sha256,
                 llm_status="fallback",
                 llm_error_type=_safe_error_type(exc),
@@ -1992,6 +1998,7 @@ class TraceEvaluator:
         return _analyse_views(
             views,
             trace_id,
+            trace_sha256=compute_trace_sha256(resolved.value),
             source_sha256=resolved.source_sha256,
             llm_verdict=verdict,
             llm_status="completed",

@@ -45,3 +45,50 @@ pytest
 # Launch the compliance operator console
 python -m exhibit.main serve --port 8000
 ```
+
+## Verification
+
+```bash
+python -m venv .venv
+. .venv/bin/activate
+pip install -e '.[dev]'
+ruff check exhibit tests --select E9,F63,F7,F82
+pytest -q
+```
+
+The test suite checks the FastAPI health/dashboard headers, benign and
+prompt-injection fixture ingestion, export fail-closed behaviour without a
+verified human review, signed receipt-chain storage, and evaluator binding to
+the canonical trace digest.
+
+## Security and operational notes
+
+- The server binds to `127.0.0.1` by default (`EXHIBIT_HOST` / `--host` can
+  change this; do not expose it to untrusted networks without an authenticating
+  reverse proxy).
+- Human-review export is disabled until `EXHIBIT_REVIEW_PUBLIC_KEY` (or
+  `EXHIBIT_REVIEW_PUBLIC_KEY_BASE64`) is configured. The review endpoint
+  verifies the signed `actor=human` record and fails closed on missing keys,
+  invalid signatures, or mismatched job evidence.
+- Audit receipts are stored in SQLite with a hash chain and HMAC signature.
+  Set `EXHIBIT_AUDIT_SIGNING_KEY` (or `EXHIBIT_AUDIT_KEY_PATH`) in production;
+  without a key the process generates an ephemeral key, so receipts cannot be
+  verified across restarts.
+- Optional remote LLM judging is off by default (`EXHIBIT_ENABLE_LLM=false`);
+  enabling it requires `EXHIBIT_OPENROUTER_API_KEY`. Deterministic offline
+  heuristics are used otherwise and when the remote call fails.
+- Uploads are capped by `EXHIBIT_MAX_UPLOAD_BYTES`, compressed bodies are
+  rejected, HTML responses include a nonce-based CSP, and API responses set
+  `no-store` and security headers. This is a local engineering-evidence tool,
+  not a complete multi-tenant deployment or a legal conformity assessment.
+- The dashboard template (`web/templates/dashboard.html`) is intentionally
+  minimal and server-rendered; browser rendering was not visually tested.
+
+## Current status and limitations
+
+- The tracker/API ingest, deterministic evaluation, fail-closed export gate,
+  and receipt-chain store are implemented and covered by the tests above.
+  The full human-review signing flow requires a configured reviewer key and is
+  not exercised by the default test suite.
+- Live OpenRouter/Ollama evaluation, browser UI interaction, and deployment
+  hardening were not exercised in this environment.

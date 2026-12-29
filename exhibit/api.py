@@ -25,6 +25,7 @@ from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pydantic import BaseModel, ValidationError
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -50,6 +51,7 @@ from .policy import (
     AutomatedComplianceStampProhibited,
     ExportNotAuthorized,
     GovernanceRequest,
+    HumanReviewRequired,
     InvalidHumanReviewError as InvalidPolicyHumanReviewError,
     PolicyBindingError,
     PolicyError,
@@ -57,6 +59,7 @@ from .policy import (
 )
 from .spans import (
     AmbiguousTraceError,
+    DuplicateSpanError,
     EmptyTraceError,
     IngestionResult,
     SpanParseError,
@@ -484,7 +487,7 @@ class EvidenceRepository:
         )
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
-        connection.execute("PRAGMA busy_timeout = ?", (int(self._timeout_seconds * 1000),))
+        connection.execute(f"PRAGMA busy_timeout = {int(self._timeout_seconds * 1000)}")
         connection.execute("PRAGMA synchronous = FULL")
         connection.execute("PRAGMA trusted_schema = OFF")
         return connection
@@ -529,7 +532,7 @@ class EvidenceRepository:
                     ON exhibit_jobs(created_at DESC);
 
                 CREATE TABLE IF NOT EXISTS exhibit_audit_receipts (
-                    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                    sequence INTEGER NOT NULL,
                     schema_version INTEGER NOT NULL CHECK (schema_version = 1),
                     event_type TEXT NOT NULL,
                     actor_type TEXT NOT NULL CHECK (actor_type IN ('service', 'evaluator', 'human')),
@@ -542,6 +545,7 @@ class EvidenceRepository:
                     receipt_hash TEXT NOT NULL UNIQUE,
                     signature TEXT NOT NULL,
                     signing_key_id TEXT NOT NULL,
+                    PRIMARY KEY (job_id, sequence),
                     FOREIGN KEY (job_id) REFERENCES exhibit_jobs(job_id) ON DELETE RESTRICT
                 );
 
@@ -2208,6 +2212,11 @@ def _public_job(job: JobRecord, *, include_spans: bool, include_evidence: bool) 
         }
 
     readiness = _article_readiness(job)
+    approved = (
+        job.review_verified
+        and job.review is not None
+        and _decision_is_approved(job.review)
+    )
     return {
         "job_id": job.job_id,
         "status": job.status,
@@ -2289,7 +2298,11 @@ def create_app(
     template_directory = effective_settings.template_path
     if not (template_directory / "dashboard.html").is_file():
         raise RuntimeError(f"dashboard template is missing from {template_directory}")
-    templates = Jinja2Templates(directory=str(template_directory), autoescape=True)
+    template_env = Environment(
+        loader=FileSystemLoader(str(template_directory)),
+        autoescape=select_autoescape(["html", "htm", "xml"]),
+    )
+    templates = Jinja2Templates(env=template_env)
     evidence_repository = repository or EvidenceRepository(
         effective_settings.database_path,
         audit_signing_key=effective_settings.audit_signing_key,
@@ -2335,7 +2348,7 @@ def create_app(
         response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
         if request.url.path.startswith("/api/") or request.url.path.startswith("/exhibit/"):
             response.headers["Cache-Control"] = "no-store"
-        if response.media_type == "text/html":
+        if "text/html" in (response.headers.get("content-type") or ""):
             response.headers["Content-Security-Policy"] = (
                 "default-src 'none'; "
                 f"script-src 'nonce-{nonce}'; "
