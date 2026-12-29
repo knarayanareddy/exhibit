@@ -363,7 +363,10 @@ class SpanStatus(str, Enum):
 
 class TraceFormat(str, Enum):
     OPENINFERENCE = "openinference"
+    OPENINFERENCE_JSON = "openinference-json"
+    OPENINFERENCE_JSONL = "openinference-jsonl"
     OTLP = "otlp"
+    OTLP_JSON = "otlp-json"
     JSONL = "jsonl"
     AGGREGATED = "aggregated"
     MIXED = "mixed"
@@ -375,7 +378,9 @@ class TraceFormat(str, Enum):
         token = re.sub(r"[^a-z0-9]+", "-", value.strip().casefold()).strip("-")
         aliases = {
             "open-inference": cls.OPENINFERENCE,
-            "openinference-jsonl": cls.OPENINFERENCE,
+            "openinference-json": cls.OPENINFERENCE_JSON,
+            "openinference-jsonl": cls.OPENINFERENCE_JSONL,
+            "otlp-json": cls.OTLP_JSON,
             "json-lines": cls.JSONL,
             "jsonl": cls.JSONL,
             "opentelemetry": cls.OTLP,

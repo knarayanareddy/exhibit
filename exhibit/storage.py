@@ -18,7 +18,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Callable
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .models import (
     CONSTITUTIONAL_RULE,
@@ -380,12 +380,18 @@ def _receipt_body(
         "payload": values.get("payload", {}),
         "payload_hash": values["payload_hash"],
         "previous_receipt_hash": values.get("previous_receipt_hash"),
-        "receipt_hash": values["receipt_hash"],
+        "receipt_hash": values.get("receipt_hash"),
     }
 
 
+def _receipt_hash_body(receipt: AuditReceipt | Mapping[str, Any]) -> dict[str, Any]:
+    body = _receipt_body(receipt)
+    body.pop("receipt_hash", None)
+    return body
+
+
 def _calculate_receipt_hash(receipt: AuditReceipt | Mapping[str, Any]) -> str:
-    return sha256_hex(_RECEIPT_HASH_CONTEXT + canonical_json_bytes(_receipt_body(receipt)))
+    return sha256_hex(_RECEIPT_HASH_CONTEXT + canonical_json_bytes(_receipt_hash_body(receipt)))
 
 
 def _receipt_signature(receipt: AuditReceipt | Mapping[str, Any], key: bytes) -> str:

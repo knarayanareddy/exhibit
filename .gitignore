@@ -27,3 +27,8 @@ receipts.db
 *.db
 *.log
 .env
+.venv/
+artifacts/
+demo-artifacts/
+demo-*.db
+test-*.db

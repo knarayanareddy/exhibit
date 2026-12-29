@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Exhibit — EU AI Act Evidence</title>
+  <style nonce="{{ nonce }}">
+    :root { color-scheme: dark; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #0b1220; color: #e2e8f0; }
+    main { max-width: 1100px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+    h1 { margin: 0 0 .25rem; font-size: 1.8rem; }
+    .rule { background: #1e293b; border-left: 4px solid #38bdf8; padding: .75rem 1rem; border-radius: 6px; margin: 1rem 0 1.5rem; }
+    .meta { color: #94a3b8; font-size: .9rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; background: #111c31; border-radius: 8px; overflow: hidden; }
+    th, td { text-align: left; padding: .65rem .75rem; border-bottom: 1px solid #1e293b; vertical-align: top; }
+    th { background: #17233b; font-size: .85rem; text-transform: uppercase; letter-spacing: .03em; color: #cbd5e1; }
+    code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85em; word-break: break-all; }
+    .badge { display: inline-block; padding: .15rem .5rem; border-radius: 999px; font-size: .78rem; background: #334155; }
+    .ok { background: #14532d; color: #bbf7d0; }
+    .warn { background: #78350f; color: #fde68a; }
+    a { color: #7dd3fc; }
+    .empty { padding: 1.5rem; text-align: center; color: #94a3b8; }
+    .note { font-size: .85rem; color: #94a3b8; margin-top: 1.5rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Exhibit</h1>
+  <p class="meta">EU AI Act Regulatory Evidence Pack Compiler · API v{{ api_version }}</p>
+  <div class="rule">{{ constitutional_rule }}</div>
+  <p class="meta">Review public-key fingerprint: <span class="mono">{{ review_key_fingerprint or "not configured (human review export blocked)" }}</span></p>
+
+  <h2>Evidence jobs</h2>
+  {% if jobs %}
+  <table>
+    <thead>
+      <tr>
+        <th>Job</th>
+        <th>Trace</th>
+        <th>Status</th>
+        <th>Policy action</th>
+        <th>Injection caught</th>
+        <th>Human review</th>
+        <th>Export</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for job in jobs %}
+      <tr>
+        <td class="mono">{{ job.job_id }}</td>
+        <td class="mono">{{ job.trace.trace_id }}</td>
+        <td><span class="badge">{{ job.status }}</span></td>
+        <td>{{ job.evaluation.policy_action }}</td>
+        <td>{{ "yes" if job.evaluation.injection_caught else "no" }}</td>
+        <td>
+          {% if job.review and job.review.verified %}
+            <span class="badge ok">verified human</span>
+            <div class="meta">{{ job.review.reviewer_id }} · {{ job.review.decision }}</div>
+          {% else %}
+            <span class="badge warn">pending / unverified</span>
+          {% endif %}
+        </td>
+        <td><a href="/exhibit/{{ job.job_id }}">Download</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">No evidence jobs yet. Upload an OpenInference trace to <code>/api/v1/ingest</code>.</div>
+  {% endif %}
+
+  <p class="note">Exhibit is not a conformity assessment. Counsel classifies. Exhibit produces immutable engineering artifacts.</p>
+</main>
+</body>
+</html>
